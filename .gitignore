@@ -1,0 +1,4 @@
+# Never commit the Sealed Secrets private key or local backups
+sealed-secrets-key*.yaml
+*.dump
+*.tar.gz
