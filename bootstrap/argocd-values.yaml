@@ -1,0 +1,44 @@
+# Argo CD Helm values, tuned for a single-node k3s on an 8GB VPS.
+# Used twice: by the one-time `helm install` (bootstrap) and by the
+# `argocd` Application, which makes Argo CD manage itself from Git.
+
+# No SSO: single user, admin login only, UI reachable only over Tailscale.
+dex:
+  enabled: false
+
+# No Slack/email notifications for now.
+notifications:
+  enabled: false
+
+configs:
+  params:
+    # UI is accessed via port-forward over Tailscale, no public Ingress.
+    server.insecure: true
+  cm:
+    # How often Argo CD polls the repo (no webhook from GitHub to a Tailscale-only UI).
+    timeout.reconciliation: 180s
+
+controller:
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
+repoServer:
+  resources:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {memory: 512Mi}
+
+server:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+applicationSet:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+
+redis:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}

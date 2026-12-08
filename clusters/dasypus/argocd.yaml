@@ -1,0 +1,30 @@
+# Argo CD manages its own installation from the same values file used at bootstrap.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  project: default
+  sources:
+  - repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-cd
+    targetRevision: ARGOCD_CHART_VERSION
+    helm:
+      releaseName: argocd   # must match the bootstrap `helm install argocd`
+      valueFiles:
+      - $values/bootstrap/argocd-values.yaml
+  - repoURL: https://github.com/CHANGE_ME/dasypus-gitops.git
+    targetRevision: main
+    ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false      # never let a bad commit prune Argo CD itself
+      selfHeal: true
+    syncOptions:
+    - ServerSideApply=true   # Argo CD CRDs exceed the client-side apply annotation limit

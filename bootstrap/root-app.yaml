@@ -1,0 +1,22 @@
+# The only manifest applied by hand. Everything else is reconciled from
+# clusters/dasypus/ (app-of-apps pattern).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/CHANGE_ME/dasypus-gitops.git
+    targetRevision: main
+    path: clusters/dasypus
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
