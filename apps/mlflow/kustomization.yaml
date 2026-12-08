@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mlflow
+resources:
+- namespace.yaml
+- storage.yaml
+# Uncomment after running scripts/seal-mlflow-secrets.sh (bootstrap step 7).
+# Until then the hand-made Secrets stay in place: Argo CD does not track them, so it does not prune them.
+# - sealedsecrets.yaml
+- postgres.yaml
+- mlflow.yaml
+- ingress.yaml

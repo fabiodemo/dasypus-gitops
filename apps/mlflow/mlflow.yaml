@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # RWO artifacts volume
+  selector:
+    matchLabels: {app: mlflow}
+  template:
+    metadata:
+      labels: {app: mlflow}
+    spec:
+      containers:
+      - name: mlflow
+        image: ghcr.io/mlflow/mlflow:v3.16.1-full
+        # --workers 1: the default (4 uvicorn workers) was OOMKilled at a 1Gi limit.
+        command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000",
+                  "--workers", "1",
+                  "--artifacts-destination", "/mlartifacts", "--serve-artifacts"]
+        env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: postgres-auth, key: password}
+        - name: MLFLOW_BACKEND_STORE_URI
+          value: "postgresql://mlflow:$(DB_PASSWORD)@postgres:5432/mlflow"
+        # Behind Traefik the server sees internal http; without these, MLflow 3.5+
+        # security middleware rejects the public Host header and blocks UI POSTs (403).
+        - name: MLFLOW_SERVER_ALLOWED_HOSTS
+          value: "mlflow.dasypus.cloud"
+        - name: MLFLOW_SERVER_CORS_ALLOWED_ORIGINS
+          value: "https://mlflow.dasypus.cloud"
+        # Server-side jobs spawn a job runner plus ~10 Huey consumers, each a full Python
+        # process importing mlflow (~240MB RSS). They used ~1.7Gi of anon memory at idle.
+        # Not needed for experiment tracking, and it also closes the /ajax-api/3.0/jobs surface.
+        - name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION
+          value: "false"
+        ports:
+        - containerPort: 5000
+        readinessProbe:
+          httpGet: {path: /health, port: 5000}
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        resources:
+          requests: {cpu: 100m, memory: 512Mi}
+          limits: {memory: 2Gi}
+        volumeMounts:
+        - name: artifacts
+          mountPath: /mlartifacts
+      volumes:
+      - name: artifacts
+        persistentVolumeClaim:
+          claimName: mlflow-artifacts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+spec:
+  selector: {app: mlflow}
+  ports:
+  - port: 5000

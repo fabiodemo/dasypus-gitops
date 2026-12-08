@@ -1,0 +1,34 @@
+# Auth lives at the proxy, not in MLflow: the built-in basic-auth app has had
+# route-level bypasses (CVE-2026-2652), so it is not the only line of defense.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: basic-auth
+spec:
+  basicAuth:
+    secret: mlflow-basic-auth
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mlflow
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: mlflow-basic-auth@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - mlflow.dasypus.cloud
+    secretName: mlflow-tls
+  rules:
+  - host: mlflow.dasypus.cloud
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: mlflow
+            port:
+              number: 5000

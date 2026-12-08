@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mlflow
+  annotations:
+    # Removing the Application (or a bad commit) must not cascade-delete the namespace and its PVCs.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
